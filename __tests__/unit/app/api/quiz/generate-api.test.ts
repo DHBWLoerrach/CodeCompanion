@@ -101,6 +101,27 @@ describe('POST /api/quiz/generate', () => {
     expect(mockGenerateQuizQuestions).not.toHaveBeenCalled();
   });
 
+  it('forwards requested question formats and ignores unknown ones', async () => {
+    mockGenerateQuizQuestions.mockResolvedValueOnce([]);
+
+    const response = await POST(
+      createRequest({
+        topicId: 'variables',
+        questionFormats: ['choice', 'cloze', 'future-format'],
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mockGenerateQuizQuestions).toHaveBeenCalledWith(
+      'javascript',
+      'variables',
+      5,
+      'en',
+      1,
+      ['choice', 'cloze']
+    );
+  });
+
   it('accepts rust programmingLanguage and forwards it to quiz generation', async () => {
     mockGenerateQuizQuestions.mockResolvedValueOnce([
       {
@@ -131,7 +152,8 @@ describe('POST /api/quiz/generate', () => {
       'ownership',
       3,
       'de',
-      2
+      2,
+      ['choice']
     );
     expect(data.questions).toHaveLength(1);
   });
@@ -180,7 +202,8 @@ describe('POST /api/quiz/generate', () => {
       'variables',
       7,
       'en',
-      3
+      3,
+      ['choice']
     );
     expect(data.questions).toHaveLength(1);
   });
@@ -228,7 +251,8 @@ describe('POST /api/quiz/generate', () => {
       'variables',
       2,
       'en',
-      2
+      2,
+      ['choice']
     );
   });
 
@@ -249,7 +273,8 @@ describe('POST /api/quiz/generate', () => {
       'loops',
       5,
       'de',
-      1
+      1,
+      ['choice']
     );
   });
 
@@ -268,7 +293,8 @@ describe('POST /api/quiz/generate', () => {
       'loops',
       5,
       'en',
-      1
+      1,
+      ['choice']
     );
   });
 
@@ -287,7 +313,8 @@ describe('POST /api/quiz/generate', () => {
       'variables',
       20,
       'en',
-      1
+      1,
+      ['choice']
     );
   });
 

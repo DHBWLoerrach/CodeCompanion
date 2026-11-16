@@ -164,7 +164,8 @@ describe('POST /api/quiz/generate-mixed', () => {
         { topicId: 'borrowing', questionCount: 2 },
       ],
       'de',
-      2
+      2,
+      ['choice']
     );
     expect(data.questions).toHaveLength(5);
   });
@@ -188,7 +189,8 @@ describe('POST /api/quiz/generate-mixed', () => {
         { topicId: 'variables', questionCount: 2 },
       ],
       'de',
-      1
+      1,
+      ['choice']
     );
     expect(data.questions).toHaveLength(5);
   });
@@ -211,7 +213,8 @@ describe('POST /api/quiz/generate-mixed', () => {
         { topicId: 'variables', questionCount: 1 },
       ],
       'en',
-      1
+      1,
+      ['choice']
     );
     expect(data.questions).toHaveLength(2);
   });
@@ -248,7 +251,8 @@ describe('POST /api/quiz/generate-mixed', () => {
         { topicId: 'variables', questionCount: 1 },
       ],
       'en',
-      1
+      1,
+      ['choice']
     );
     expect(data.questions).toHaveLength(5);
 
@@ -274,7 +278,8 @@ describe('POST /api/quiz/generate-mixed', () => {
         { topicId: 'promises', questionCount: 1 },
       ],
       'en',
-      1
+      1,
+      ['choice']
     );
     expect(data.questions).toHaveLength(2);
 
@@ -299,7 +304,8 @@ describe('POST /api/quiz/generate-mixed', () => {
         { topicId: 'variables', questionCount: 10 },
       ],
       'en',
-      1
+      1,
+      ['choice']
     );
     expect(data.questions).toHaveLength(20);
   });
@@ -318,7 +324,8 @@ describe('POST /api/quiz/generate-mixed', () => {
       'javascript',
       [{ topicId: 'variables', questionCount: 5 }],
       'en',
-      2
+      2,
+      ['choice']
     );
     expect(data.questions).toHaveLength(5);
   });
@@ -338,7 +345,8 @@ describe('POST /api/quiz/generate-mixed', () => {
       'javascript',
       [{ topicId: 'variables', questionCount: 3 }],
       'en',
-      2
+      2,
+      ['choice']
     );
     expect(data.questions).toHaveLength(3);
   });
@@ -355,7 +363,8 @@ describe('POST /api/quiz/generate-mixed', () => {
       'javascript',
       [{ topicId: 'variables', questionCount: 5 }],
       'en',
-      3
+      3,
+      ['choice']
     );
   });
 
@@ -371,7 +380,8 @@ describe('POST /api/quiz/generate-mixed', () => {
       'javascript',
       [{ topicId: 'variables', questionCount: 5 }],
       'en',
-      1
+      1,
+      ['choice']
     );
   });
 
@@ -387,7 +397,8 @@ describe('POST /api/quiz/generate-mixed', () => {
       'javascript',
       [{ topicId: 'variables', questionCount: 5 }],
       'en',
-      1
+      1,
+      ['choice']
     );
   });
 

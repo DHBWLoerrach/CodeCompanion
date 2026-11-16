@@ -26,6 +26,10 @@ import { hasTopicExplanation } from '@shared/explanations';
 import { BottomActionBar } from '@/components/BottomActionBar';
 import { HeaderIconButton } from '@/components/HeaderIconButton';
 import { ExplanationCard } from '@/components/ExplanationCard';
+import {
+  ClozeCodeBlock,
+  ClozeTokenBank,
+} from '@/components/quiz/ClozeQuestion';
 import { InlineCodeText } from '@/components/InlineCodeText';
 import { PrimaryButton, SecondaryButton } from '@/components/ActionButton';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -43,6 +47,7 @@ import {
   EXPLORE_QUIZ_MODE,
   MIXED_QUIZ_MODE,
   PRACTICE_QUIZ_RETURN_TARGET,
+  SUPPORTED_QUIZ_QUESTION_FORMATS,
   getQuizReturnPath,
   resolveQuizReturnTarget,
 } from '@/constants/quiz';
@@ -53,6 +58,16 @@ import {
   getBottomActionBarScrollPadding,
   withOpacity,
 } from '@/constants/theme';
+import {
+  clearClozeBlank,
+  formatClozeAnswer,
+  hasClozeSelection,
+  isClozeSelectionComplete,
+  isClozeSelectionCorrect,
+  shuffleClozeTokens,
+  toggleClozeToken,
+  type ClozeSelection,
+} from '@/lib/cloze';
 import { getLanguageById, getLanguageDisplayName } from '@/lib/languages';
 import { apiRequest, isApiRequestError } from '@/lib/query-client';
 import { resolveMultiTopicQuizTopicIds } from '@/lib/quiz-topic-pools';
@@ -61,7 +76,11 @@ import { storage, type ProgressData } from '@/lib/storage';
 import { getCategoryName, getTopicById, getTopicName } from '@/lib/topics';
 import { isRateLimitedErrorBody } from '@shared/api-quota';
 import { isQuizValidationErrorBody } from '@shared/api-quiz-validation';
-import type { QuizQuestion } from '@shared/quiz-question';
+import {
+  isClozeQuizQuestion,
+  type ChoiceQuizQuestion,
+  type QuizQuestion,
+} from '@shared/quiz-question';
 import {
   averageMasteryToQuizDifficulty,
   type QuizDifficultyLevel,
@@ -107,7 +126,9 @@ function resolveMixedQuizDifficulty(
   return averageMasteryToQuizDifficulty(levels, 1);
 }
 
-function shuffleOptionsForQuestion(question: QuizQuestion): QuizQuestion {
+function shuffleOptionsForQuestion(
+  question: ChoiceQuizQuestion
+): ChoiceQuizQuestion {
   const indexedOptions = question.options.map((option, index) => ({
     option,
     originalIndex: index,
@@ -133,6 +154,51 @@ function shuffleOptionsForQuestion(question: QuizQuestion): QuizQuestion {
     ...question,
     options: indexedOptions.map((entry) => entry.option),
     correctIndex: shuffledCorrectIndex,
+  };
+}
+
+function prepareQuestionForSession(question: QuizQuestion): QuizQuestion {
+  return isClozeQuizQuestion(question)
+    ? shuffleClozeTokens(question)
+    : shuffleOptionsForQuestion(question);
+}
+
+// A cloze selection always has one entry per blank; anything else (for
+// example the reset state between questions) counts as untouched.
+function resolveClozeSelection(
+  question: QuizQuestion | undefined,
+  selection: ClozeSelection
+): ClozeSelection {
+  if (!question || !isClozeQuizQuestion(question)) {
+    return [];
+  }
+
+  return selection.length === question.solution.length
+    ? selection
+    : question.solution.map(() => null);
+}
+
+function getAnswerState(
+  question: QuizQuestion | undefined,
+  selectedAnswer: number | null,
+  clozeSelection: ClozeSelection
+): { isComplete: boolean; isCorrect: boolean; correctAnswer: string } {
+  if (!question) {
+    return { isComplete: false, isCorrect: false, correctAnswer: '' };
+  }
+
+  if (isClozeQuizQuestion(question)) {
+    return {
+      isComplete: isClozeSelectionComplete(clozeSelection),
+      isCorrect: isClozeSelectionCorrect(question, clozeSelection),
+      correctAnswer: formatClozeAnswer(question.solution),
+    };
+  }
+
+  return {
+    isComplete: selectedAnswer !== null,
+    isCorrect: selectedAnswer === question.correctIndex,
+    correctAnswer: question.options[question.correctIndex],
   };
 }
 
@@ -433,6 +499,7 @@ export default function QuizSessionScreen() {
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
+  const [rawClozeSelection, setClozeSelection] = useState<ClozeSelection>([]);
   const [showResult, setShowResult] = useState(false);
   const [showExplanation, setShowExplanation] = useState(false);
   const [answers, setAnswers] = useState<QuizAnswerResult[]>([]);
@@ -535,6 +602,7 @@ export default function QuizSessionScreen() {
           language: settings.language,
           skillLevel,
           programmingLanguage: resolvedProgrammingLanguage,
+          questionFormats: SUPPORTED_QUIZ_QUESTION_FORMATS,
         };
       } else {
         const progress = await storage.getProgress();
@@ -562,6 +630,7 @@ export default function QuizSessionScreen() {
           language: settings.language,
           skillLevel: mixedQuizDifficulty,
           programmingLanguage: resolvedProgrammingLanguage,
+          questionFormats: SUPPORTED_QUIZ_QUESTION_FORMATS,
         };
         if (selectedTopicIds.length > 0) {
           body.topicIds = selectedTopicIds;
@@ -573,7 +642,7 @@ export default function QuizSessionScreen() {
 
       if (data.questions && data.questions.length > 0) {
         setQuestions(
-          (data.questions as QuizQuestion[]).map(shuffleOptionsForQuestion)
+          (data.questions as QuizQuestion[]).map(prepareQuestionForSession)
         );
       } else {
         setError({ kind: 'generic' });
@@ -628,6 +697,15 @@ export default function QuizSessionScreen() {
   }, [scheduleExplanationScroll, showExplanation]);
 
   const currentQuestion = questions[currentIndex];
+  const clozeSelection = resolveClozeSelection(
+    currentQuestion,
+    rawClozeSelection
+  );
+  const answerState = getAnswerState(
+    currentQuestion,
+    selectedAnswer,
+    clozeSelection
+  );
   const explanationTopicId = currentQuestion?.topicId ?? resolvedTopicId;
   const canOpenTopicExplanation = explanationTopicId
     ? hasTopicExplanation(
@@ -657,6 +735,18 @@ export default function QuizSessionScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
+  const handleToggleClozeToken = (tokenIndex: number) => {
+    if (showResult) return;
+    setClozeSelection(toggleClozeToken(clozeSelection, tokenIndex));
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
+  const handleClearClozeBlank = (blankIndex: number) => {
+    if (showResult) return;
+    setClozeSelection(clearClozeBlank(clozeSelection, blankIndex));
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       scrollOffsetYRef.current = event.nativeEvent.contentOffset.y;
@@ -679,9 +769,9 @@ export default function QuizSessionScreen() {
   );
 
   const handleSubmit = async () => {
-    if (selectedAnswer === null || showResult) return;
+    if (!answerState.isComplete || showResult) return;
 
-    const isCorrect = selectedAnswer === currentQuestion.correctIndex;
+    const isCorrect = answerState.isCorrect;
     setShowResult(true);
     setShowExplanation(false);
     clearExplanationTimeout();
@@ -699,7 +789,7 @@ export default function QuizSessionScreen() {
   };
 
   const handleNext = async () => {
-    if (selectedAnswer === null || nextInFlightRef.current) return;
+    if (!answerState.isComplete || nextInFlightRef.current) return;
     nextInFlightRef.current = true;
     setIsAdvancing(true);
     clearExplanationTimeout();
@@ -708,8 +798,8 @@ export default function QuizSessionScreen() {
 
     const currentAnswer: QuizAnswerResult = {
       questionId: currentQuestion.id,
-      correct: selectedAnswer === currentQuestion.correctIndex,
-      correctAnswer: currentQuestion.options[currentQuestion.correctIndex],
+      correct: answerState.isCorrect,
+      correctAnswer: answerState.correctAnswer,
     };
     const nextAnswers = [...answers, currentAnswer];
 
@@ -718,8 +808,12 @@ export default function QuizSessionScreen() {
         setAnswers(nextAnswers);
         setCurrentIndex((prevIndex) => prevIndex + 1);
         setSelectedAnswer(null);
+        setClozeSelection([]);
         setShowResult(false);
         setShowExplanation(false);
+        // Start the next question at the top; otherwise the scroll offset
+        // from the previous explanation hides the beginning of the question.
+        scrollViewRef.current?.scrollTo({ y: 0, animated: false });
         return;
       }
 
@@ -801,6 +895,7 @@ export default function QuizSessionScreen() {
     currentIndex > 0 ||
     answers.length > 0 ||
     selectedAnswer !== null ||
+    hasClozeSelection(clozeSelection) ||
     showResult;
   const handleRequestClose = useCallback(() => {
     if (!hasUnsavedQuizProgress) {
@@ -1013,31 +1108,47 @@ export default function QuizSessionScreen() {
               text={currentQuestion.question}
             />
 
-            {currentQuestion.code ? (
+            {isClozeQuizQuestion(currentQuestion) ? (
+              <ClozeCodeBlock
+                question={currentQuestion}
+                selection={clozeSelection}
+                showResult={showResult}
+                onPressBlank={handleClearClozeBlank}
+              />
+            ) : currentQuestion.code ? (
               <CodeBlock code={currentQuestion.code} />
             ) : null}
           </SurfaceCard>
 
-          <View
-            accessibilityLabel={t('answerOptions')}
-            accessibilityRole="radiogroup"
-            style={styles.answersContainer}
-          >
-            {currentQuestion.options.map((option, index) => (
-              <AnswerButton
-                key={index}
-                text={option}
-                index={index}
-                selected={selectedAnswer === index}
-                showResult={showResult}
-                isCorrect={selectedAnswer === currentQuestion.correctIndex}
-                isCorrectAnswer={index === currentQuestion.correctIndex}
-                testID={`quiz-answer-${index}`}
-                onPress={() => handleSelectAnswer(index)}
-                disabled={showResult}
-              />
-            ))}
-          </View>
+          {isClozeQuizQuestion(currentQuestion) ? (
+            <ClozeTokenBank
+              tokens={currentQuestion.tokens}
+              selection={clozeSelection}
+              disabled={showResult}
+              onPressToken={handleToggleClozeToken}
+            />
+          ) : (
+            <View
+              accessibilityLabel={t('answerOptions')}
+              accessibilityRole="radiogroup"
+              style={styles.answersContainer}
+            >
+              {currentQuestion.options.map((option, index) => (
+                <AnswerButton
+                  key={index}
+                  text={option}
+                  index={index}
+                  selected={selectedAnswer === index}
+                  showResult={showResult}
+                  isCorrect={selectedAnswer === currentQuestion.correctIndex}
+                  isCorrectAnswer={index === currentQuestion.correctIndex}
+                  testID={`quiz-answer-${index}`}
+                  onPress={() => handleSelectAnswer(index)}
+                  disabled={showResult}
+                />
+              ))}
+            </View>
+          )}
 
           {showResult ? (
             <View
@@ -1055,10 +1166,8 @@ export default function QuizSessionScreen() {
                 }}
               >
                 <ExplanationCard
-                  isCorrect={selectedAnswer === currentQuestion.correctIndex}
-                  correctAnswer={
-                    currentQuestion.options[currentQuestion.correctIndex]
-                  }
+                  isCorrect={answerState.isCorrect}
+                  correctAnswer={answerState.correctAnswer}
                   resultSentence={currentQuestion.resultSentence}
                   explanation={currentQuestion.explanation}
                   takeaway={currentQuestion.takeaway}
@@ -1097,7 +1206,7 @@ export default function QuizSessionScreen() {
               color={theme.secondary}
               label={t('submitAnswer')}
               onPress={handleSubmit}
-              disabled={selectedAnswer === null}
+              disabled={!answerState.isComplete}
             />
           )}
         </BottomActionBar>

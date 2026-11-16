@@ -2,6 +2,7 @@ import { QUIZ_GENERATE_MIXED_QUOTA_ENDPOINT } from '@shared/api-quota';
 import { getTopicIdsByLanguage } from '@shared/curriculum';
 import { enforceQuizQuota, quotaUnavailableResponse } from '@server/quota';
 import { generateMixedQuizQuestions } from '@server/quiz';
+import { shuffleWithinFormats } from '@server/quiz/formats';
 import {
   isQuizValidationError,
   quizValidationErrorResponse,
@@ -20,6 +21,7 @@ import {
   toLanguage,
   toProgrammingLanguage,
   toQuestionCount,
+  toQuestionFormats,
   toQuizDifficultyLevel,
   validateTopicIdsForLanguage,
 } from '@server/validation';
@@ -71,9 +73,11 @@ export async function POST(request: Request) {
       topicIds?: string[];
       skillLevel?: number;
       programmingLanguage?: string;
+      questionFormats?: string[];
     }>(request);
 
     const count = toQuestionCount(body?.count, 5);
+    const questionFormats = toQuestionFormats(body?.questionFormats);
     const skillLevel = toQuizDifficultyLevel(body?.skillLevel, 1);
     const programmingLanguage = toProgrammingLanguage(
       body?.programmingLanguage
@@ -215,7 +219,8 @@ export async function POST(request: Request) {
       programmingLanguage,
       topicPlan,
       language,
-      skillLevel
+      skillLevel,
+      questionFormats
     );
 
     logApiRequestOutcome({
@@ -228,7 +233,7 @@ export async function POST(request: Request) {
         upstreamStartedAt,
       }),
     });
-    return Response.json({ questions: shuffleArray(questions) });
+    return Response.json({ questions: shuffleWithinFormats(questions) });
   } catch (error) {
     if (error instanceof InvalidJsonBodyError) {
       logApiRequestOutcome({

@@ -9,6 +9,12 @@ import {
   type ProgrammingLanguageId,
 } from '@shared/programming-language';
 
+import {
+  DEFAULT_QUIZ_QUESTION_FORMATS,
+  isQuizQuestionFormat,
+  type QuizQuestionFormat,
+} from '@shared/quiz-question';
+
 type SupportedLanguage = 'en' | 'de';
 
 // @visibleForTesting
@@ -24,6 +30,18 @@ export function toQuestionCount(value: unknown, fallback: number): number {
 
   const parsed = toNumber(value, fallback);
   return Math.min(20, Math.max(1, Math.trunc(parsed)));
+}
+
+// Clients opt in to question formats they can render. Unknown entries are
+// ignored so newer clients keep working against older servers and vice versa;
+// without a usable entry the quiz falls back to choice questions only.
+export function toQuestionFormats(value: unknown): QuizQuestionFormat[] {
+  if (!Array.isArray(value)) {
+    return DEFAULT_QUIZ_QUESTION_FORMATS;
+  }
+
+  const formats = [...new Set(value.filter(isQuizQuestionFormat))];
+  return formats.length > 0 ? formats : DEFAULT_QUIZ_QUESTION_FORMATS;
 }
 
 export function toLanguage(value: unknown): SupportedLanguage | null {

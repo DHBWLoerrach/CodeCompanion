@@ -12,7 +12,7 @@ const EXPLANATION_OPTION_REFERENCE_PATTERN =
   /\b(?:option|antwort|answer|choice|möglichkeit)\s*[1-4abcd]\b/i;
 const MARKDOWN_CODE_BLOCK_PATTERN = /```(?:[^\n\r`]*)\r?\n([\s\S]*?)```/g;
 
-function throwQuizValidationError(message: string): never {
+export function throwQuizValidationError(message: string): never {
   throw new QuizValidationError(message);
 }
 
@@ -38,7 +38,7 @@ function parseJsonValue(content: string): unknown {
   }
 }
 
-function parseQuestions(content: string): unknown[] {
+export function parseQuestions(content: string): unknown[] {
   const parsed = parseJsonValue(content);
 
   if (Array.isArray(parsed)) {
@@ -98,7 +98,7 @@ function normalizeEmbeddedMultilineText(text: string): string {
     .replace(/\\r/g, '\n');
 }
 
-function normalizeQuestionText(text: string): string {
+export function normalizeQuestionText(text: string): string {
   return normalizeEmbeddedMultilineText(text)
     .replace(/\n{3,}/g, '\n\n')
     .replace(/[ \t]+\n/g, '\n')
@@ -168,6 +168,112 @@ function normalizeOptionMatchText(value: string): string {
   return value.trim();
 }
 
+type QuizExplanationWireCandidate = {
+  explanation?: unknown;
+  resultSentence?: unknown;
+  takeaway?: unknown;
+  commonMistake?: unknown;
+};
+
+type QuizExplanationFields = {
+  explanation: string;
+  resultSentence: string;
+  takeaway: string;
+  commonMistake?: string;
+};
+
+export function validateQuizExplanationFields(
+  candidate: QuizExplanationWireCandidate,
+  index: number
+): QuizExplanationFields {
+  if (typeof candidate.explanation !== 'string') {
+    throwQuizValidationError(
+      `Invalid quiz question at index ${index}: explanation must be a string`
+    );
+  }
+
+  if (!candidate.explanation.trim()) {
+    throwQuizValidationError(
+      `Invalid quiz question at index ${index}: explanation is empty`
+    );
+  }
+
+  if (EXPLANATION_OPTION_REFERENCE_PATTERN.test(candidate.explanation)) {
+    throwQuizValidationError(
+      `Invalid quiz question at index ${index}: explanation must not reference options by number or letter`
+    );
+  }
+
+  if (typeof candidate.resultSentence !== 'string') {
+    throwQuizValidationError(
+      `Invalid quiz question at index ${index}: resultSentence must be a string`
+    );
+  }
+
+  if (!candidate.resultSentence.trim()) {
+    throwQuizValidationError(
+      `Invalid quiz question at index ${index}: resultSentence is empty`
+    );
+  }
+
+  if (EXPLANATION_OPTION_REFERENCE_PATTERN.test(candidate.resultSentence)) {
+    throwQuizValidationError(
+      `Invalid quiz question at index ${index}: resultSentence must not reference options by number or letter`
+    );
+  }
+
+  if (typeof candidate.takeaway !== 'string') {
+    throwQuizValidationError(
+      `Invalid quiz question at index ${index}: takeaway must be a string`
+    );
+  }
+
+  if (!candidate.takeaway.trim()) {
+    throwQuizValidationError(
+      `Invalid quiz question at index ${index}: takeaway is empty`
+    );
+  }
+
+  if (EXPLANATION_OPTION_REFERENCE_PATTERN.test(candidate.takeaway)) {
+    throwQuizValidationError(
+      `Invalid quiz question at index ${index}: takeaway must not reference options by number or letter`
+    );
+  }
+
+  if (
+    candidate.commonMistake !== undefined &&
+    typeof candidate.commonMistake !== 'string'
+  ) {
+    throwQuizValidationError(
+      `Invalid quiz question at index ${index}: commonMistake must be a string`
+    );
+  }
+
+  const commonMistake =
+    typeof candidate.commonMistake === 'string'
+      ? candidate.commonMistake.trim()
+      : undefined;
+
+  // The wire format uses "" as the sentinel for "not applicable". Collapse
+  // that back to the optional domain field so QuizQuestion stays string |
+  // undefined instead of leaking wire-only semantics.
+  if (
+    commonMistake &&
+    EXPLANATION_OPTION_REFERENCE_PATTERN.test(commonMistake)
+  ) {
+    throwQuizValidationError(
+      `Invalid quiz question at index ${index}: commonMistake must not reference options by number or letter`
+    );
+  }
+
+  return {
+    explanation: candidate.explanation,
+    resultSentence: candidate.resultSentence,
+    takeaway: candidate.takeaway,
+    ...(commonMistake ? { commonMistake } : {}),
+  };
+}
+
 function validateStructuredQuizQuestionFields(
   rawQuestion: unknown,
   index: number
@@ -229,85 +335,7 @@ function validateStructuredQuizQuestionFields(
     );
   }
 
-  if (typeof question.explanation !== 'string') {
-    throwQuizValidationError(
-      `Invalid quiz question at index ${index}: explanation must be a string`
-    );
-  }
-
-  if (!question.explanation.trim()) {
-    throwQuizValidationError(
-      `Invalid quiz question at index ${index}: explanation is empty`
-    );
-  }
-
-  if (EXPLANATION_OPTION_REFERENCE_PATTERN.test(question.explanation)) {
-    throwQuizValidationError(
-      `Invalid quiz question at index ${index}: explanation must not reference options by number or letter`
-    );
-  }
-
-  if (typeof question.resultSentence !== 'string') {
-    throwQuizValidationError(
-      `Invalid quiz question at index ${index}: resultSentence must be a string`
-    );
-  }
-
-  if (!question.resultSentence.trim()) {
-    throwQuizValidationError(
-      `Invalid quiz question at index ${index}: resultSentence is empty`
-    );
-  }
-
-  if (EXPLANATION_OPTION_REFERENCE_PATTERN.test(question.resultSentence)) {
-    throwQuizValidationError(
-      `Invalid quiz question at index ${index}: resultSentence must not reference options by number or letter`
-    );
-  }
-
-  if (typeof question.takeaway !== 'string') {
-    throwQuizValidationError(
-      `Invalid quiz question at index ${index}: takeaway must be a string`
-    );
-  }
-
-  if (!question.takeaway.trim()) {
-    throwQuizValidationError(
-      `Invalid quiz question at index ${index}: takeaway is empty`
-    );
-  }
-
-  if (EXPLANATION_OPTION_REFERENCE_PATTERN.test(question.takeaway)) {
-    throwQuizValidationError(
-      `Invalid quiz question at index ${index}: takeaway must not reference options by number or letter`
-    );
-  }
-
-  if (
-    question.commonMistake !== undefined &&
-    typeof question.commonMistake !== 'string'
-  ) {
-    throwQuizValidationError(
-      `Invalid quiz question at index ${index}: commonMistake must be a string`
-    );
-  }
-
-  const commonMistake =
-    typeof question.commonMistake === 'string'
-      ? question.commonMistake.trim()
-      : undefined;
-
-  // The wire format uses "" as the sentinel for "not applicable". Collapse
-  // that back to the optional domain field so QuizQuestion stays string |
-  // undefined instead of leaking wire-only semantics.
-  if (
-    commonMistake &&
-    EXPLANATION_OPTION_REFERENCE_PATTERN.test(commonMistake)
-  ) {
-    throwQuizValidationError(
-      `Invalid quiz question at index ${index}: commonMistake must not reference options by number or letter`
-    );
-  }
+  const explanationFields = validateQuizExplanationFields(question, index);
 
   if (typeof question.correctAnswer !== 'string') {
     throwQuizValidationError(
@@ -346,10 +374,7 @@ function validateStructuredQuizQuestionFields(
     code: question.code,
     options: question.options,
     correctIndex,
-    explanation: question.explanation,
-    resultSentence: question.resultSentence,
-    takeaway: question.takeaway,
-    ...(commonMistake ? { commonMistake } : {}),
+    ...explanationFields,
   };
 }
 

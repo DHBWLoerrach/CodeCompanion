@@ -247,6 +247,7 @@ describe('QuizSessionScreen integration', () => {
       language: 'en',
       skillLevel: 2,
       programmingLanguage: 'javascript',
+      questionFormats: ['choice', 'cloze'],
     });
 
     const firstAnswer = screen.getByTestId('quiz-answer-0');
@@ -300,6 +301,136 @@ describe('QuizSessionScreen integration', () => {
     expect(replaceArgs.params.score).toBe('0');
     expect(replaceArgs.params.count).toBe('1');
     expect(replaceArgs.params.answers).toContain('"questionId":"q1"');
+  });
+
+  describe('cloze questions', () => {
+    beforeEach(() => {
+      mockApiRequest.mockResolvedValue({
+        json: async () => ({
+          questions: [
+            {
+              id: 'c1',
+              type: 'cloze',
+              question: 'Complete the code.',
+              codeParts: ['', ' total = 1 ', ' 2;'],
+              solution: ['const', '+'],
+              tokens: ['const', '+', 'var', '-'],
+              explanation: 'Both tokens are required here.',
+              resultSentence: 'Solution: `const total = 1 + 2;`',
+              takeaway: 'Use const for fixed bindings',
+            },
+          ],
+        }),
+      });
+    });
+
+    async function renderClozeQuestion() {
+      const screen = await render(<QuizSessionScreen />);
+      await waitFor(() => {
+        expect(screen.getByText('Complete the code.')).toBeTruthy();
+      });
+      return screen;
+    }
+
+    it('renders the code with blanks and a token bank instead of options', async () => {
+      const screen = await renderClozeQuestion();
+
+      expect(screen.queryByTestId('quiz-answer-0')).toBeNull();
+      expect(
+        screen.getByTestId('quiz-cloze-code').props.accessibilityLabel
+      ).toBe(' clozeBlank  total = 1  clozeBlank  2;');
+      expect(
+        screen.getByTestId('quiz-cloze-token-2').props.accessibilityLabel
+      ).toBe('var');
+      expect(screen.getByText('clozeHint')).toBeTruthy();
+    });
+
+    it('does not submit while a blank is still empty', async () => {
+      const screen = await renderClozeQuestion();
+
+      await fireEvent.press(screen.getByTestId('quiz-cloze-token-0'));
+      await fireEvent.press(screen.getByText('submitAnswer'));
+
+      expect(screen.queryByText('Both tokens are required here.')).toBeNull();
+    });
+
+    it('fills, clears and refills blanks and scores a correct answer', async () => {
+      const screen = await renderClozeQuestion();
+
+      await fireEvent.press(screen.getByTestId('quiz-cloze-token-2'));
+      await fireEvent.press(screen.getByTestId('quiz-cloze-token-1'));
+      expect(
+        screen.getByTestId('quiz-cloze-token-2').props.accessibilityState
+      ).toEqual({ disabled: false, selected: true });
+
+      // Tapping a filled blank returns its token to the bank.
+      await fireEvent.press(screen.getByTestId('quiz-cloze-blank-0'));
+      expect(
+        screen.getByTestId('quiz-cloze-token-2').props.accessibilityState
+      ).toEqual({ disabled: false, selected: false });
+
+      await fireEvent.press(screen.getByTestId('quiz-cloze-token-0'));
+      await fireEvent.press(screen.getByText('submitAnswer'));
+
+      await waitFor(() => {
+        expect(screen.getByText('Both tokens are required here.')).toBeTruthy();
+      });
+      expect(screen.queryByTestId('quiz-cloze-solution-0')).toBeNull();
+      expect(
+        screen.getByTestId('quiz-cloze-token-0').props.accessibilityState
+      ).toEqual({ disabled: true, selected: true });
+
+      await fireEvent.press(screen.getByText('viewResults'));
+
+      await waitFor(() => {
+        expect(mockReplace).toHaveBeenCalledTimes(1);
+      });
+      expect(mockStorage.updateTopicProgress).toHaveBeenCalledWith(
+        'javascript',
+        'variables',
+        1,
+        1
+      );
+      const { params } = mockReplace.mock.calls[0][0] as {
+        params: Record<string, string>;
+      };
+      expect(params.score).toBe('1');
+      expect(JSON.parse(params.answers)).toEqual([
+        { questionId: 'c1', correct: true, correctAnswer: '`const`, `+`' },
+      ]);
+    });
+
+    it('shows the solution next to a wrong token and scores it as incorrect', async () => {
+      const screen = await renderClozeQuestion();
+
+      await fireEvent.press(screen.getByTestId('quiz-cloze-token-2'));
+      await fireEvent.press(screen.getByTestId('quiz-cloze-token-1'));
+      await fireEvent.press(screen.getByText('submitAnswer'));
+
+      await waitFor(() => {
+        expect(screen.getByTestId('quiz-cloze-solution-0')).toBeTruthy();
+      });
+      expect(screen.queryByTestId('quiz-cloze-solution-1')).toBeNull();
+
+      await fireEvent.press(screen.getByText('viewResults'));
+
+      await waitFor(() => {
+        expect(mockReplace).toHaveBeenCalledTimes(1);
+      });
+      const { params } = mockReplace.mock.calls[0][0] as {
+        params: Record<string, string>;
+      };
+      expect(params.score).toBe('0');
+    });
+
+    it('asks before closing once a token has been placed', async () => {
+      const screen = await renderClozeQuestion();
+
+      await fireEvent.press(screen.getByTestId('quiz-cloze-token-0'));
+      await pressHeaderCloseButton();
+
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('preserves the practice return target in summary params', async () => {
@@ -500,6 +631,7 @@ describe('QuizSessionScreen integration', () => {
       language: 'en',
       skillLevel: 2,
       programmingLanguage: 'javascript',
+      questionFormats: ['choice', 'cloze'],
     });
 
     await fireEvent.press(screen.getByText('Option A'));
@@ -573,6 +705,7 @@ describe('QuizSessionScreen integration', () => {
         language: 'en',
         skillLevel: 2,
         programmingLanguage: 'javascript',
+        questionFormats: ['choice', 'cloze'],
       }
     );
   });
@@ -658,6 +791,7 @@ describe('QuizSessionScreen integration', () => {
         language: 'en',
         skillLevel: 1,
         programmingLanguage: 'javascript',
+        questionFormats: ['choice', 'cloze'],
       }
     );
 
@@ -781,6 +915,7 @@ describe('QuizSessionScreen integration', () => {
         language: 'en',
         skillLevel: 1,
         programmingLanguage: 'javascript',
+        questionFormats: ['choice', 'cloze'],
       }
     );
   });
@@ -809,6 +944,7 @@ describe('QuizSessionScreen integration', () => {
         language: 'en',
         skillLevel: 1,
         programmingLanguage: 'javascript',
+        questionFormats: ['choice', 'cloze'],
       }
     );
   });

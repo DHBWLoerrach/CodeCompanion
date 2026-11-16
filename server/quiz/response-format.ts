@@ -99,3 +99,64 @@ export function buildMixedQuizResponseFormat(topicIds: string[]) {
     },
   };
 }
+
+// Cloze questions carry the solution inside `code` as marked tokens (see
+// CLOZE_BLANK_OPEN / CLOZE_BLANK_CLOSE), so the wire schema only needs the
+// distractors in addition to the shared explanation fields.
+function buildClozeQuizResponseFormat(name: string, topicIds?: string[]) {
+  const fields = [
+    'question',
+    'code',
+    'distractors',
+    'explanation',
+    'resultSentence',
+    'takeaway',
+    'commonMistake',
+  ];
+
+  return {
+    format: {
+      type: 'json_schema',
+      name,
+      strict: true,
+      schema: {
+        type: 'object',
+        properties: {
+          questions: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                ...(topicIds
+                  ? { topicId: { type: 'string', enum: topicIds } }
+                  : {}),
+                question: { type: 'string' },
+                code: { type: 'string' },
+                distractors: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+                explanation: { type: 'string' },
+                resultSentence: { type: 'string' },
+                takeaway: { type: 'string' },
+                commonMistake: { type: 'string' },
+              },
+              required: topicIds ? ['topicId', ...fields] : fields,
+              additionalProperties: false,
+            },
+          },
+        },
+        required: ['questions'],
+        additionalProperties: false,
+      },
+    },
+  };
+}
+
+export const CLOZE_QUIZ_RESPONSE_FORMAT = buildClozeQuizResponseFormat(
+  'cloze_quiz_questions'
+);
+
+export function buildMixedClozeQuizResponseFormat(topicIds: string[]) {
+  return buildClozeQuizResponseFormat('mixed_cloze_quiz_questions', topicIds);
+}

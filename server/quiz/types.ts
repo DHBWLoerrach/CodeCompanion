@@ -1,7 +1,16 @@
-import type { QuizQuestion } from '@shared/quiz-question';
+import type {
+  ChoiceQuizQuestion,
+  ClozeQuizQuestion,
+} from '@shared/quiz-question';
 
-export type GeneratedQuizQuestion = Omit<QuizQuestion, 'id' | 'code'> & {
+export type GeneratedQuizQuestion = Omit<ChoiceQuizQuestion, 'id' | 'code'> & {
   code?: string;
+};
+
+export type GeneratedClozeQuestion = Omit<ClozeQuizQuestion, 'id'>;
+
+export type GeneratedMixedClozeQuestion = GeneratedClozeQuestion & {
+  topicId: string;
 };
 
 export type GeneratedMixedQuizQuestion = GeneratedQuizQuestion & {
@@ -30,6 +39,17 @@ export type StructuredQuizQuestionWireCandidate = {
   code?: unknown;
   options?: unknown;
   correctAnswer?: unknown;
+  explanation?: unknown;
+  resultSentence?: unknown;
+  takeaway?: unknown;
+  commonMistake?: unknown;
+};
+
+export type StructuredClozeQuestionWireCandidate = {
+  topicId?: unknown;
+  question?: unknown;
+  code?: unknown;
+  distractors?: unknown;
   explanation?: unknown;
   resultSentence?: unknown;
   takeaway?: unknown;

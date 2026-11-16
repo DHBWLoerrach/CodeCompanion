@@ -20,6 +20,7 @@ import {
   toLanguage,
   toProgrammingLanguage,
   toQuestionCount,
+  toQuestionFormats,
   toQuizDifficultyLevel,
   validateTopicIdForLanguage,
 } from '@server/validation';
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
       language?: string;
       skillLevel?: number;
       programmingLanguage?: string;
+      questionFormats?: string[];
     }>(request);
 
     const topicId = requireTopicId(body?.topicId);
@@ -55,6 +57,7 @@ export async function POST(request: Request) {
     }
 
     const count = toQuestionCount(body?.count, 5);
+    const questionFormats = toQuestionFormats(body?.questionFormats);
     const language = toLanguage(body?.language);
     if (!language) {
       logApiRequestOutcome({
@@ -156,7 +159,8 @@ export async function POST(request: Request) {
       topicId,
       count,
       language,
-      skillLevel
+      skillLevel,
+      questionFormats
     );
     logApiRequestOutcome({
       endpoint: QUIZ_GENERATE_QUOTA_ENDPOINT,

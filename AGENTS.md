@@ -77,6 +77,9 @@ DHBW Code Companion is a mobile learning app for programming topics (Expo SDK 58
   - `POST /api/quiz/generate`
   - `POST /api/quiz/generate-mixed`
 - API requests may include `programmingLanguage` (`javascript` | `python` | `java` | `rust`), defaulting to `javascript` when omitted.
+- Quiz questions come in two formats (`shared/quiz-question.ts`): `choice` (multiple choice) and `cloze` (fill-in-the-blank code with a token bank). Clients opt in via `questionFormats` in the request body; without it the server returns `choice` only, so older app versions keep working.
+- Cloze questions are generated from complete code in which the model marks the blank tokens with `⟦…⟧`; `server/quiz/cloze.ts` punches the blanks out and validates them, `server/quiz/formats.ts` decides the format mix. Each format uses its own OpenAI request, run in parallel.
+- Cloze UI lives in `client/components/quiz/ClozeQuestion.tsx`, its selection logic in `client/lib/cloze.ts`.
 - When `API_QUOTA_ENABLED=true`, the client sends `X-Device-Id` on the two quiz POST routes only; the server hashes it and checks quota in Supabase before any OpenAI call.
 - Quota helpers live in `server/quota.ts` and `server/supabase.ts`; shared quota contracts live in `shared/api-quota.ts`.
 - The persistent device ID is stored client-side in `client/lib/device-id.ts` and must not be removed by `storage.clearAllData()` or "reset progress".

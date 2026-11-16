@@ -1,8 +1,27 @@
 import type { ProgrammingLanguageId } from '@shared/programming-language';
 import { sha256Hex } from '@server/crypto';
-import type { GeneratedQuizQuestion } from './types';
+import type { GeneratedClozeQuestion, GeneratedQuizQuestion } from './types';
 
-export async function addStableIds<T extends GeneratedQuizQuestion>(
+function buildFormatHashFields(
+  question: GeneratedQuizQuestion | GeneratedClozeQuestion
+) {
+  return question.type === 'cloze'
+    ? {
+        type: question.type,
+        codeParts: question.codeParts,
+        solution: question.solution,
+        tokens: question.tokens,
+      }
+    : {
+        code: question.code ?? null,
+        options: question.options,
+        correctIndex: question.correctIndex,
+      };
+}
+
+export async function addStableIds<
+  T extends GeneratedQuizQuestion | GeneratedClozeQuestion,
+>(
   programmingLanguage: ProgrammingLanguageId,
   questions: T[],
   getTopicId: (question: T, index: number) => string
@@ -17,9 +36,7 @@ export async function addStableIds<T extends GeneratedQuizQuestion>(
           programmingLanguage,
           topicId,
           question: question.question,
-          code: question.code ?? null,
-          options: question.options,
-          correctIndex: question.correctIndex,
+          ...buildFormatHashFields(question),
           explanation: question.explanation,
           resultSentence: question.resultSentence,
           takeaway: question.takeaway,

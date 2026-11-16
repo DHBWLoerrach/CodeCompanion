@@ -1,6 +1,7 @@
 import {
   toNumber,
   toQuestionCount,
+  toQuestionFormats,
   toLanguage,
   requireTopicId,
   toProgrammingLanguage,
@@ -33,6 +34,25 @@ describe('server/validation', () => {
 
     it('returns fallback for Infinity', () => {
       expect(toNumber(Infinity, 1)).toBe(1);
+    });
+  });
+
+  describe('toQuestionFormats', () => {
+    it('falls back to choice questions when no usable format is given', () => {
+      expect(toQuestionFormats(undefined)).toEqual(['choice']);
+      expect(toQuestionFormats('cloze')).toEqual(['choice']);
+      expect(toQuestionFormats([])).toEqual(['choice']);
+      expect(toQuestionFormats(['unknown', 3])).toEqual(['choice']);
+    });
+
+    it('keeps known formats, drops unknown ones, and removes duplicates', () => {
+      expect(toQuestionFormats(['choice', 'cloze'])).toEqual([
+        'choice',
+        'cloze',
+      ]);
+      expect(toQuestionFormats(['cloze', 'future', 'cloze'])).toEqual([
+        'cloze',
+      ]);
     });
   });
 
