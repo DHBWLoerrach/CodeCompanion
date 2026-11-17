@@ -34,11 +34,20 @@ import type {
   MixedQuizTopicPlanItem,
 } from './types';
 
+const LOW_REASONING = { effort: 'low' } as const;
+
+// With the model's default reasoning effort, intermediate and advanced choice
+// batches took 25-46s and regularly exceeded the OpenAI request timeout or
+// used up max_output_tokens on reasoning alone. Low effort keeps them at
+// 16-24s. Beginner batches stay on the default effort, where it is fast
+// enough.
+function resolveChoiceReasoning(skillLevel: QuizDifficultyLevel) {
+  return skillLevel > 1 ? { reasoning: LOW_REASONING } : {};
+}
+
 // Cloze questions are correct by construction (the solution is punched out of
-// working code), so they need less model deliberation than choice questions.
-// With the default effort, intermediate and advanced cloze batches took
-// around 40s and ran into the OpenAI request timeout.
-const CLOZE_REASONING = { effort: 'low' } as const;
+// working code), so they use low effort at every level.
+const CLOZE_REASONING = { reasoning: LOW_REASONING };
 
 export async function requestQuizQuestionBatch({
   programmingLanguageName,
@@ -67,6 +76,7 @@ export async function requestQuizQuestionBatch({
       skillLevel,
     }),
     text: QUIZ_RESPONSE_FORMAT,
+    ...resolveChoiceReasoning(skillLevel),
     max_output_tokens: quizMaxOutputTokens(count),
   });
 
@@ -113,6 +123,7 @@ export async function requestMixedQuizQuestionBatch({
       resolvedTopicPlan,
     }),
     text: buildMixedQuizResponseFormat(topicPlan.map((item) => item.topicId)),
+    ...resolveChoiceReasoning(skillLevel),
     max_output_tokens: quizMaxOutputTokens(totalCount),
   });
 
@@ -148,7 +159,7 @@ export async function requestClozeQuestionBatch({
       skillLevel,
     }),
     text: CLOZE_QUIZ_RESPONSE_FORMAT,
-    reasoning: CLOZE_REASONING,
+    ...CLOZE_REASONING,
     max_output_tokens: quizMaxOutputTokens(count),
   });
 
@@ -195,7 +206,7 @@ export async function requestMixedClozeQuestionBatch({
     text: buildMixedClozeQuizResponseFormat(
       topicPlan.map((item) => item.topicId)
     ),
-    reasoning: CLOZE_REASONING,
+    ...CLOZE_REASONING,
     max_output_tokens: quizMaxOutputTokens(totalCount),
   });
 

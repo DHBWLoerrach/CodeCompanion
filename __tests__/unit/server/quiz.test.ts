@@ -192,6 +192,39 @@ describe('server/quiz', () => {
       expect(payload.max_output_tokens).toBe(4096);
     });
 
+    it.each([
+      [1, undefined],
+      [2, { effort: 'low' }],
+      [3, { effort: 'low' }],
+    ] as const)(
+      'uses the expected reasoning effort at skill level %s',
+      async (skillLevel, expectedReasoning) => {
+        fetchMock.mockResolvedValueOnce(
+          mockFetchResponse({
+            json: {
+              output_text: JSON.stringify({
+                questions: buildStructuredQuizQuestions(1),
+              }),
+            },
+          })
+        );
+
+        await generateQuizQuestions(
+          'javascript',
+          'variables',
+          1,
+          'en',
+          skillLevel
+        );
+
+        const fetchOptions = fetchMock.mock.calls[0][1] as RequestInit;
+        const payload = JSON.parse(String(fetchOptions.body)) as {
+          reasoning?: { effort: string };
+        };
+        expect(payload.reasoning).toEqual(expectedReasoning);
+      }
+    );
+
     it('scales max_output_tokens for larger quiz counts', async () => {
       fetchMock.mockResolvedValueOnce(
         mockFetchResponse({
@@ -1151,6 +1184,27 @@ describe('server/quiz', () => {
       expect(payload.input).toContain(
         'Have exactly one objectively correct option and three objectively incorrect distractors'
       );
+    });
+
+    it('uses low reasoning effort for mixed quizzes above beginner level', async () => {
+      const topicPlan = [{ topicId: 'loops', questionCount: 1 }];
+      fetchMock.mockResolvedValueOnce(
+        mockFetchResponse({
+          json: {
+            output_text: JSON.stringify({
+              questions: buildStructuredMixedQuizQuestions(topicPlan),
+            }),
+          },
+        })
+      );
+
+      await generateMixedQuizQuestions('javascript', topicPlan, 'en', 3);
+
+      const fetchOptions = fetchMock.mock.calls[0][1] as RequestInit;
+      const payload = JSON.parse(String(fetchOptions.body)) as {
+        reasoning?: { effort: string };
+      };
+      expect(payload.reasoning).toEqual({ effort: 'low' });
     });
 
     it('throws when mixed quiz output violates the requested topic plan', async () => {
