@@ -644,6 +644,15 @@ export default function QuizSessionScreen() {
         setQuestions(
           (data.questions as QuizQuestion[]).map(prepareQuestionForSession)
         );
+        // A reload (retry or changed route params on the same screen) starts
+        // a new session, so progress from the previous questions must not
+        // carry over.
+        setCurrentIndex(0);
+        setAnswers([]);
+        setSelectedAnswer(null);
+        setClozeSelection([]);
+        setShowResult(false);
+        setShowExplanation(false);
       } else {
         setError({ kind: 'generic' });
       }
