@@ -34,6 +34,12 @@ import type {
   MixedQuizTopicPlanItem,
 } from './types';
 
+// Cloze questions are correct by construction (the solution is punched out of
+// working code), so they need less model deliberation than choice questions.
+// With the default effort, intermediate and advanced cloze batches took
+// around 40s and ran into the OpenAI request timeout.
+const CLOZE_REASONING = { effort: 'low' } as const;
+
 export async function requestQuizQuestionBatch({
   programmingLanguageName,
   topicDescription,
@@ -142,6 +148,7 @@ export async function requestClozeQuestionBatch({
       skillLevel,
     }),
     text: CLOZE_QUIZ_RESPONSE_FORMAT,
+    reasoning: CLOZE_REASONING,
     max_output_tokens: quizMaxOutputTokens(count),
   });
 
@@ -188,6 +195,7 @@ export async function requestMixedClozeQuestionBatch({
     text: buildMixedClozeQuizResponseFormat(
       topicPlan.map((item) => item.topicId)
     ),
+    reasoning: CLOZE_REASONING,
     max_output_tokens: quizMaxOutputTokens(totalCount),
   });
 

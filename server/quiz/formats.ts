@@ -1,19 +1,34 @@
 import type { QuizQuestionFormat } from '@shared/quiz-question';
+import type { QuizDifficultyLevel } from '@shared/skill-level';
 import type { MixedQuizTopicPlanItem } from './types';
 
 // Share of a mixed-format quiz that is generated as cloze questions.
 const CLOZE_QUESTION_SHARE = 0.4;
 
+// Sampling generated cloze questions showed reliable results at beginner
+// level only: at higher levels a noticeable share had a second valid
+// completion (for example related types in overloads) or invalid code. Until
+// such questions can be verified, mixed quizzes above this level stay
+// choice-only.
+export const CLOZE_MAX_MIXED_SKILL_LEVEL: QuizDifficultyLevel = 1;
+
 export function resolveClozeQuestionCount(
   totalCount: number,
-  formats: QuizQuestionFormat[]
+  formats: QuizQuestionFormat[],
+  skillLevel: QuizDifficultyLevel
 ): number {
   if (!formats.includes('cloze')) {
     return 0;
   }
 
+  // A client that accepts nothing but cloze questions gets them regardless
+  // of level; it could not render the choice fallback.
   if (!formats.includes('choice')) {
     return totalCount;
+  }
+
+  if (skillLevel > CLOZE_MAX_MIXED_SKILL_LEVEL) {
+    return 0;
   }
 
   return Math.min(

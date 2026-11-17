@@ -47,7 +47,7 @@ export async function generateQuizQuestions(
 ): Promise<QuizQuestion[]> {
   const { topicDescription, programmingLanguageName, contextExclusion } =
     resolveLanguageContext(programmingLanguage, topicId);
-  const clozeCount = resolveClozeQuestionCount(count, formats);
+  const clozeCount = resolveClozeQuestionCount(count, formats, skillLevel);
   const choiceCount = count - clozeCount;
   const batchParams = {
     programmingLanguageName,
@@ -114,7 +114,7 @@ export async function generateMixedQuizQuestions(
   );
   const clozePositions = resolveClozePositions(
     totalCount,
-    resolveClozeQuestionCount(totalCount, formats)
+    resolveClozeQuestionCount(totalCount, formats, skillLevel)
   );
   const { choicePlan, clozePlan } = splitTopicPlanByFormat(
     topicPlan,

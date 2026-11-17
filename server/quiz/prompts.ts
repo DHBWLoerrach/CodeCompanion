@@ -178,12 +178,16 @@ function getClozeQualityRequirements(): string {
   return `- In the question, state in one or two sentences exactly what the completed code must do (for example its output or behavior), so that only one completion is correct
 - Never mention or hint at the blank tokens in the question text, and do not put code or Markdown fences into the question text
 - Put a complete, correct code snippet of 3 to 10 lines into the code field, without Markdown fences
+- The snippet must be self-contained as shown: define every name it uses, keep one statement per line, and never cut it off
 - Mark ${CLOZE_MIN_BLANKS} to ${CLOZE_MAX_BLANKS} tokens in the code as blanks by wrapping each one in ${CLOZE_BLANK_OPEN} and ${CLOZE_BLANK_CLOSE}, for example: const doubled = nums.${CLOZE_BLANK_OPEN}map${CLOZE_BLANK_CLOSE}((n) => n * 2);
 - The text between ${CLOZE_BLANK_OPEN} and ${CLOZE_BLANK_CLOSE} is the solution: removing only the marker characters must yield the correct code
+- Prefer two blanks per question; use a single blank only when the snippet has no second token that carries the concept
 - Each blank must be a single short token (keyword, operator, method name, type, or literal) of at most 20 characters, on one line, without leading or trailing spaces
 - Blank the tokens that carry the concept being tested; never blank arbitrary variable names, comments, or text inside string literals
 - Use ${CLOZE_BLANK_OPEN} and ${CLOZE_BLANK_CLOSE} only for blanks and nowhere else
 - Provide exactly 3 distractors: plausible tokens of the same kind as the blanks that make the code fail or behave differently than the question demands when placed into any blank
+- Distractors must be wrong beyond doubt: each one must cause a compile error, a runtime error, or a visibly different output of the shown program. Never use a token the language would also accept with the same result, such as a wider or related type, an elided lifetime, or an equivalent function
+- Make the difference observable: the snippet must run the code under test and print the result that the question states
 - No distractor may be identical to a blank token, and neither a distractor nor the token of another blank may be a valid alternative for any blank
 - Before finalizing each question, try every distractor in every blank and discard the question if the resulting code would still satisfy the question
 - In the explanation, quote the tokens themselves; never refer to blanks or tokens by number or letter`;

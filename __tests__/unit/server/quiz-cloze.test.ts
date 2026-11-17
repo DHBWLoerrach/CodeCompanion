@@ -274,6 +274,37 @@ describe('server/quiz cloze questions', () => {
     ]);
   });
 
+  it('requests cloze questions with low reasoning effort', async () => {
+    await generateCloze(buildClozeWireQuestion());
+
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(body.reasoning).toEqual({ effort: 'low' });
+  });
+
+  it('generates only choice questions for mixed formats above beginner level', async () => {
+    fetchMock.mockResolvedValueOnce(
+      mockOpenAIResponse([
+        buildChoiceWireQuestion({ question: 'Q1?' }),
+        buildChoiceWireQuestion({ question: 'Q2?' }),
+      ])
+    );
+
+    const questions = await generateQuizQuestions(
+      'javascript',
+      'variables',
+      2,
+      'en',
+      2,
+      ['choice', 'cloze']
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(isClozeRequest(fetchMock.mock.calls[0][1])).toBe(false);
+    expect(questions.every((question) => question.type === undefined)).toBe(
+      true
+    );
+  });
+
   it('keeps single-request choice quizzes when cloze is not requested', async () => {
     fetchMock.mockResolvedValueOnce(
       mockOpenAIResponse([buildChoiceWireQuestion()])
@@ -355,12 +386,18 @@ describe('server/quiz cloze questions', () => {
 
 describe('server/quiz/formats', () => {
   it('resolves the cloze share per requested formats', () => {
-    expect(resolveClozeQuestionCount(5, ['choice'])).toBe(0);
-    expect(resolveClozeQuestionCount(5, ['cloze'])).toBe(5);
-    expect(resolveClozeQuestionCount(1, ['choice', 'cloze'])).toBe(0);
-    expect(resolveClozeQuestionCount(2, ['choice', 'cloze'])).toBe(1);
-    expect(resolveClozeQuestionCount(5, ['choice', 'cloze'])).toBe(2);
-    expect(resolveClozeQuestionCount(20, ['choice', 'cloze'])).toBe(8);
+    expect(resolveClozeQuestionCount(5, ['choice'], 1)).toBe(0);
+    expect(resolveClozeQuestionCount(5, ['cloze'], 1)).toBe(5);
+    expect(resolveClozeQuestionCount(1, ['choice', 'cloze'], 1)).toBe(0);
+    expect(resolveClozeQuestionCount(2, ['choice', 'cloze'], 1)).toBe(1);
+    expect(resolveClozeQuestionCount(5, ['choice', 'cloze'], 1)).toBe(2);
+    expect(resolveClozeQuestionCount(20, ['choice', 'cloze'], 1)).toBe(8);
+  });
+
+  it('keeps mixed quizzes above beginner level choice-only', () => {
+    expect(resolveClozeQuestionCount(5, ['choice', 'cloze'], 2)).toBe(0);
+    expect(resolveClozeQuestionCount(5, ['choice', 'cloze'], 3)).toBe(0);
+    expect(resolveClozeQuestionCount(5, ['cloze'], 3)).toBe(5);
   });
 
   it('spreads cloze positions evenly without collisions', () => {
