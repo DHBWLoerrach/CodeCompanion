@@ -3,7 +3,7 @@
     "name": "CodeComp",
     "slug": "dhbw-code-companion",
     "version": "1.0.6",
-    "orientation": "portrait",
+    "orientation": "default",
     "scheme": "dhbwcodecompanion",
     "userInterfaceStyle": "automatic",
     "ios": {
