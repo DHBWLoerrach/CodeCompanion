@@ -1,8 +1,5 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
 import { Stack } from 'expo-router';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClientProvider } from '@tanstack/react-query';
 
@@ -58,12 +55,8 @@ export default function RootLayout() {
           <ErrorBoundary>
             <ProgrammingLanguageProvider>
               <SafeAreaProvider>
-                <GestureHandlerRootView style={styles.root}>
-                  <KeyboardProvider>
-                    <RootStack />
-                    <ThemedStatusBar />
-                  </KeyboardProvider>
-                </GestureHandlerRootView>
+                <RootStack />
+                <ThemedStatusBar />
               </SafeAreaProvider>
             </ProgrammingLanguageProvider>
           </ErrorBoundary>
@@ -72,9 +65,3 @@ export default function RootLayout() {
     </QueryClientProvider>
   );
 }
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-  },
-});

@@ -35,15 +35,6 @@ jest.mock('react-native-ease', () => {
   return { EaseView: MockEaseView };
 });
 
-jest.mock('react-native-keyboard-controller', () => {
-  const mockReact = require('react');
-  return {
-    KeyboardProvider: ({ children }: { children: unknown }) => children,
-    KeyboardAwareScrollView: ({ children }: { children: unknown }) =>
-      mockReact.createElement(mockReact.Fragment, null, children),
-  };
-});
-
 beforeEach(async () => {
   __resetAccessibilityPreferencesForTests();
   await AsyncStorage.clear();
